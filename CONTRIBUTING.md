@@ -21,8 +21,8 @@ This guide will get you from zero to your first merged PR.
 
 The short path. Everything below this section is detail you can read when you need it.
 
-1. **Pick an issue.** Start with a [`good first issue`](https://github.com/rohitgollarahalli/querywise/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each one names the files to change and the test that shows it's done. Skip anything labeled `maintainer-led`: the design for those isn't settled yet.
-2. **Say you're on it.** Comment on the issue. The maintainer will assign it to you, usually within a day, so two people don't do the same work. If you get stuck or run out of time, say so in the issue. That's fine.
+1. **Pick an issue.** Start with a [`good first issue`](https://github.com/rohitgollarahalli/querywise/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Most of them name the files to change and the test that shows it's done. Skip anything labeled `maintainer-led`: the design for those isn't settled yet.
+2. **Say you're on it.** Comment on the issue. The maintainer will assign it to you so two people don't do the same work. If you get stuck or run out of time, say so in the issue. That's fine.
 3. **Get a working setup.** Either:
    - click **Code → Codespaces → Create codespace** on GitHub. You get Rust, clippy, rustfmt and Docker in the browser, with nothing to install; or
    - install Rust 1.88 or later with [rustup](https://rustup.rs/), then `git clone` your fork and `cargo build`.

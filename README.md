@@ -201,7 +201,7 @@ src/
 
 New contributors are welcome, and the issues are written so you can start without knowing the codebase.
 
-- **Start here:** [good first issues](https://github.com/rohitgollarahalli/querywise/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each names the files to change and the test that proves it's done.
+- **Start here:** [good first issues](https://github.com/rohitgollarahalli/querywise/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Most name the files to change and the test that proves it's done.
 - **Something bigger:** [help wanted](https://github.com/rohitgollarahalli/querywise/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22), including the [read-only bypass test suite](https://github.com/rohitgollarahalli/querywise/issues/26).
 - **No setup:** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/rohitgollarahalli/querywise) gives you Rust and Docker in the browser.
 - **How-to:** the [first pull request steps](CONTRIBUTING.md#your-first-pull-request) in CONTRIBUTING.md.

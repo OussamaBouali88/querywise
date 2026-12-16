@@ -84,3 +84,6 @@ jobs:
         run: docker compose up -d --wait
       - name: Read-only tests against Postgres and MySQL
         run: cargo test --test db_read_only_test --features test-db-layer -- --nocapture
+      - name: Database logs on failure
+        if: failure()
+        run: docker compose logs
