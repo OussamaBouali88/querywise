@@ -126,9 +126,11 @@ impl Database {
     }
 
     /// Runs `sql` with only the database-level read-only layer, skipping the
-    /// SQL policy. Test-only, so library users cannot reach it.
-    #[cfg(test)]
-    async fn execute_read_only_unchecked(&self, sql: &str) -> Result<QueryResult> {
+    /// SQL policy. Test-only: compiled for unit tests and behind the `test-db-layer`
+    /// cargo feature (off by default), so normal library users cannot reach it.
+    #[cfg(any(test, feature = "test-db-layer"))]
+    #[doc(hidden)]
+    pub async fn execute_read_only_unchecked(&self, sql: &str) -> Result<QueryResult> {
         self.run(sql, true).await
     }
 
@@ -209,7 +211,14 @@ impl Database {
     async fn fetch_read_only(&self, sql: &str) -> Result<Vec<AnyRow>> {
         let (begin, end) = match self.db_type.as_str() {
             "postgresql" => ("BEGIN READ ONLY", "ROLLBACK"),
-            "mysql" => ("START TRANSACTION READ ONLY", "ROLLBACK"),
+            // DDL on MySQL commits the open transaction before it runs, so a
+            // read-only transaction alone does not stop DROP or TRUNCATE. The
+            // session-level setting covers the new transaction the DDL runs in.
+            // The statement form (not the variable) also works on MariaDB < 11.1.
+            "mysql" => (
+                "SET SESSION TRANSACTION READ ONLY; START TRANSACTION READ ONLY",
+                "ROLLBACK; SET SESSION TRANSACTION READ WRITE",
+            ),
             "sqlite" => ("PRAGMA query_only = ON", "PRAGMA query_only = OFF"),
             _ => return Err(PolicyError::UnknownDatabase.into()),
         };
