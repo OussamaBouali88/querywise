@@ -6,6 +6,7 @@ This guide will get you from zero to your first merged PR.
 
 ## Table of Contents
 
+- [Your first pull request](#your-first-pull-request)
 - [Finding something to work on](#finding-something-to-work-on)
 - [Development setup](#development-setup)
 - [Project architecture](#project-architecture)
@@ -15,6 +16,23 @@ This guide will get you from zero to your first merged PR.
 - [Pull request process](#pull-request-process)
 - [AI-assisted contributions](#ai-assisted-contributions)
 - [Getting help](#getting-help)
+
+## Your first pull request
+
+The short path. Everything below this section is detail you can read when you need it.
+
+1. **Pick an issue.** Start with a [`good first issue`](https://github.com/rohitgollarahalli/querywise/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each one names the files to change and the test that shows it's done. Skip anything labeled `maintainer-led`: the design for those isn't settled yet.
+2. **Say you're on it.** Comment on the issue. The maintainer will assign it to you, usually within a day, so two people don't do the same work. If you get stuck or run out of time, say so in the issue. That's fine.
+3. **Get a working setup.** Either:
+   - click **Code → Codespaces → Create codespace** on GitHub. You get Rust, clippy, rustfmt and Docker in the browser, with nothing to install; or
+   - install Rust 1.88 or later with [rustup](https://rustup.rs/), then `git clone` your fork and `cargo build`.
+
+   SQLite needs no setup. If your change touches PostgreSQL or MySQL, `docker compose up -d --wait` starts both (see [Run the test suite](#run-the-test-suite)).
+4. **Run the checks** before you push:
+   ```bash
+   cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+   ```
+5. **Open the pull request** with `Fixes #<issue number>` in the description. If this is your first pull request to the project, CI may wait for the maintainer to approve the run. That's a GitHub safety rule, not a problem with your change.
 
 ## Finding something to work on
 
@@ -70,7 +88,17 @@ cargo test                                 # all tests
 
 All three must pass before you open a PR. CI runs them automatically, plus a minimum-Rust-version build, `cargo deny`, and read-only tests against real PostgreSQL and MySQL.
 
-The PostgreSQL and MySQL tests skip unless you point them at a server you do not mind creating a table in:
+The PostgreSQL and MySQL tests skip unless you point them at a server you do not mind creating a table in. The quickest way is the `compose.yaml` in the repo root, which starts the same throwaway servers CI uses (needs Docker):
+
+```bash
+docker compose up -d --wait
+QW_TEST_POSTGRES_URL=postgres://postgres:postgres@127.0.0.1:5432/querywise \
+QW_TEST_MYSQL_URL=mysql://root:mysql@127.0.0.1:3306/querywise \
+  cargo test --test db_read_only_test --features test-db-layer -- --nocapture
+docker compose down -v
+```
+
+Or use your own servers:
 
 ```bash
 QW_TEST_POSTGRES_URL=postgres://user:pass@localhost/test \
