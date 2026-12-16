@@ -1,0 +1,35 @@
+# Local PostgreSQL and MySQL for the database tests. Same images and
+# credentials as the db-integration job in .github/workflows/ci.yml.
+#
+#   docker compose up -d --wait     # start both, wait until healthy
+#   (run the database tests, see CONTRIBUTING.md)
+#   docker compose down -v          # stop and delete the data
+#
+# Ports bind to 127.0.0.1 only. These are throwaway test servers with
+# well-known passwords; never point them at real data.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: querywise
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d querywise"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql
+      MYSQL_DATABASE: querywise
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pmysql"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

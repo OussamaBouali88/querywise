@@ -72,31 +72,6 @@ jobs:
 
   db-integration:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: querywise
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: mysql
-          MYSQL_DATABASE: querywise
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pmysql"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     env:
       QW_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/querywise
       QW_TEST_MYSQL_URL: mysql://root:mysql@127.0.0.1:3306/querywise
@@ -105,5 +80,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Start Postgres and MySQL (compose.yaml, same as local)
+        run: docker compose up -d --wait
       - name: Read-only tests against Postgres and MySQL
         run: cargo test --test db_read_only_test --features test-db-layer -- --nocapture
+      - name: Database logs on failure
+        if: failure()
+        run: docker compose logs
