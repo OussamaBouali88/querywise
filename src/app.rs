@@ -58,6 +58,10 @@ impl App {
         let db = Database::connect(&conn_url).await?;
         let schema = db.introspect().await?;
         let (config, config_warning) = AppConfig::load_with_warning();
+        db.set_limits(
+            config.resolved_max_rows(),
+            config.resolved_statement_timeout(),
+        );
         let ai_agent = AiProvider::from_config(&ai_provider, &config)
             .ok()
             .map(AiAgent::new);
@@ -135,9 +139,16 @@ impl App {
             println!("{}", row.join("\t"));
         }
         println!(
-            "\n{} rows ({} ms)",
-            result.row_count, result.execution_time_ms
+            "\n{} ({} ms)",
+            result.rows_label(),
+            result.execution_time_ms
         );
+        if result.truncated {
+            println!(
+                "Results were cut at {} rows; raise max_rows in config.toml to see more.",
+                result.row_count
+            );
+        }
         Ok(())
     }
 
@@ -391,10 +402,7 @@ impl App {
 
         match self.db.execute_query(&sql).await {
             Ok(result) => {
-                let info = format!(
-                    "{} rows in {} ms",
-                    result.row_count, result.execution_time_ms
-                );
+                let info = format!("{} in {} ms", result.rows_label(), result.execution_time_ms);
                 self.chat_messages.push(ChatMessage {
                     role: "result".to_string(),
                     content: info.clone(),
@@ -419,6 +427,14 @@ impl App {
             }
             Err(e) => {
                 let err = e.to_string();
+                if !should_auto_fix(&e) {
+                    self.chat_messages.push(ChatMessage {
+                        role: "error".to_string(),
+                        content: format!("Error: {}", err),
+                    });
+                    self.status = "Query failed".to_string();
+                    return Ok(());
+                }
                 if let Some(agent) = &mut self.ai_agent {
                     self.status = "Query failed. Auto-fixing...".to_string();
                     self.chat_messages.push(ChatMessage {
@@ -450,8 +466,9 @@ impl App {
                             match self.db.execute_query(&fixed).await {
                                 Ok(result) => {
                                     let info = format!(
-                                        "{} rows in {} ms (auto-fixed)",
-                                        result.row_count, result.execution_time_ms
+                                        "{} in {} ms (auto-fixed)",
+                                        result.rows_label(),
+                                        result.execution_time_ms
                                     );
                                     self.chat_messages.push(ChatMessage {
                                         role: "result".to_string(),
@@ -942,5 +959,30 @@ mod tests {
         app.query_input = ":unbookmark all rows".to_string();
         app.submit_query().await.unwrap();
         assert_eq!(app.bookmarks.count(), 0);
+    }
+}
+
+/// A timeout or a busy pool says nothing about the SQL being wrong, and the database may
+/// still be running the query, so asking the AI for a "fix" would only run
+/// another (possibly write) query on top of it.
+fn should_auto_fix(err: &anyhow::Error) -> bool {
+    err.downcast_ref::<crate::db::QueryError>().is_none()
+}
+
+#[cfg(test)]
+mod auto_fix_tests {
+    use super::should_auto_fix;
+    use crate::db::QueryError;
+    use std::time::Duration;
+
+    #[test]
+    fn timeouts_are_not_sent_to_auto_fix() {
+        let timeout: anyhow::Error = QueryError::Timeout {
+            after: Duration::from_secs(30),
+        }
+        .into();
+        assert!(!should_auto_fix(&timeout));
+        assert!(should_auto_fix(&anyhow::anyhow!("syntax error")));
+        assert!(!should_auto_fix(&QueryError::Busy.into()));
     }
 }

@@ -10,7 +10,15 @@ pub struct AppConfig {
     pub ollama_url: Option<String>,
     pub ollama_model: Option<String>,
     pub default_ai_provider: Option<String>,
+    /// Most rows one query returns. Missing or 0 means the default (1000).
+    pub max_rows: Option<usize>,
+    /// Seconds one query may run. Missing or 0 means the default (30).
+    pub statement_timeout_secs: Option<u64>,
 }
+
+/// Longest statement timeout: 24 days, which stays below Postgres's
+/// `statement_timeout` maximum of i32::MAX milliseconds (about 24.8 days).
+pub const MAX_STATEMENT_TIMEOUT_SECS: u64 = 2_073_600;
 
 impl AppConfig {
     pub fn load() -> Result<Self> {
@@ -78,6 +86,20 @@ impl AppConfig {
             .unwrap_or_else(|| "anthropic".to_string())
     }
 
+    pub fn resolved_max_rows(&self) -> usize {
+        match self.max_rows {
+            Some(n) if n > 0 => n,
+            _ => crate::db::DEFAULT_MAX_ROWS,
+        }
+    }
+
+    pub fn resolved_statement_timeout(&self) -> std::time::Duration {
+        match self.statement_timeout_secs {
+            Some(n) if n > 0 => std::time::Duration::from_secs(n.min(MAX_STATEMENT_TIMEOUT_SECS)),
+            _ => crate::db::DEFAULT_STATEMENT_TIMEOUT,
+        }
+    }
+
     pub fn config_path() -> Result<PathBuf> {
         let dir = dirs::config_dir()
             .ok_or_else(|| anyhow::anyhow!("Could not find config directory"))?
@@ -97,6 +119,32 @@ mod tests {
         let err = AppConfig::parse_for_warning(text).unwrap_err();
         assert!(err.contains("line 2"), "{}", err);
         assert!(!err.contains("SECRET"), "{}", err);
+    }
+
+    #[test]
+    fn limits_default_when_missing_or_zero() {
+        let mut c = AppConfig::default();
+        assert_eq!(c.resolved_max_rows(), 1000);
+        assert_eq!(c.resolved_statement_timeout().as_secs(), 30);
+        c.max_rows = Some(0);
+        c.statement_timeout_secs = Some(0);
+        assert_eq!(c.resolved_max_rows(), 1000);
+        assert_eq!(c.resolved_statement_timeout().as_secs(), 30);
+        let c: AppConfig = toml::from_str("max_rows = 50\nstatement_timeout_secs = 5").unwrap();
+        assert_eq!(c.resolved_max_rows(), 50);
+        assert_eq!(c.resolved_statement_timeout().as_secs(), 5);
+    }
+
+    #[test]
+    fn statement_timeout_is_clamped_to_24_days() {
+        let mut c = AppConfig {
+            statement_timeout_secs: Some(u64::MAX),
+            ..Default::default()
+        };
+        assert_eq!(c.resolved_statement_timeout().as_secs(), 2_073_600);
+        assert!(c.resolved_statement_timeout().as_millis() < i32::MAX as u128);
+        c.statement_timeout_secs = Some(2_073_601);
+        assert_eq!(c.resolved_statement_timeout().as_secs(), 2_073_600);
     }
 
     #[test]
